@@ -10,13 +10,14 @@ class FieldOpsApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Operaciones en Terreno',
+      title: 'Field Ops Mobile',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF1E293B),
-          primary: const Color(0xFF2563EB),
+          seedColor: const Color(0xFF1D4ED8),
+          brightness: Brightness.light,
+          surface: Colors.white,
         ),
         scaffoldBackgroundColor: const Color(0xFFF8FAFC),
       ),
@@ -25,13 +26,12 @@ class FieldOpsApp extends StatelessWidget {
   }
 }
 
-// Modelo de datos alineado con Angular Admin
 class WorkOrder {
   final int id;
   final String cliente;
   final String direccion;
   final String servicio;
-  String estado; // Pendiente, EnRuta, EnProceso, Completado
+  String estado;
   final String prioridad;
   final String tecnicoAsignado;
 
@@ -54,7 +54,6 @@ class WorkOrdersScreen extends StatefulWidget {
 }
 
 class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
-  // Lista inicial de órdenes asignadas al técnico
   final List<WorkOrder> _ordenes = [
     WorkOrder(
       id: 101,
@@ -77,8 +76,8 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
     WorkOrder(
       id: 104,
       cliente: 'Supermercado Central',
-      direccion: 'Calle Comercio 88, Linares',
-      servicio: 'Reemplazo de Balanza POS',
+      direccion: 'Calle Independencia 88, Linares',
+      servicio: 'Reemplazo de Terminal POS',
       estado: 'Pendiente',
       prioridad: 'Media',
       tecnicoAsignado: 'Bastian Contreras',
@@ -97,120 +96,254 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
     });
   }
 
-  Color _getColorPrioridad(String prioridad) {
+  Color _getPriorityBg(String prioridad) {
     switch (prioridad) {
       case 'Crítica':
-        return Colors.red;
+        return const Color(0xFFFEE2E2);
       case 'Alta':
-        return Colors.orange;
+        return const Color(0xFFFEF3C7);
       case 'Media':
-        return Colors.amber.shade700;
+        return const Color(0xFFE0F2FE);
       default:
-        return Colors.green;
+        return const Color(0xFFF1F5F9);
+    }
+  }
+
+  Color _getPriorityText(String prioridad) {
+    switch (prioridad) {
+      case 'Crítica':
+        return const Color(0xFFB91C1C);
+      case 'Alta':
+        return const Color(0xFFB45309);
+      case 'Media':
+        return const Color(0xFF0369A1);
+      default:
+        return const Color(0xFF475569);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final pendientes = _ordenes.where((o) => o.estado != 'Completado').length;
+    final completadas = _ordenes.where((o) => o.estado == 'Completado').length;
+
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(color: const Color(0xFFE2E8F0), height: 1),
+        ),
+        title: Row(
           children: [
-            Text('Field Ops Mobile', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-            Text('Técnico: Bastian Contreras', style: TextStyle(fontSize: 12, color: Colors.white70)),
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: const Color(0xFF1D4ED8),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.engineering_rounded, color: Colors.white, size: 19),
+            ),
+            const SizedBox(width: 10),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Field Ops Mobile',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                Text(
+                  'Bastian Contreras • En turno',
+                  style: TextStyle(fontSize: 11, color: Color(0xFF059669), fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
           ],
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.sync_rounded, color: Color(0xFF475569), size: 20),
             onPressed: () => setState(() {}),
           )
         ],
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _ordenes.length,
-        itemBuilder: (context, index) {
-          final o = _ordenes[index];
-          return Card(
-            margin: const EdgeInsets.only(bottom: 16),
-            elevation: 2,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('#${o.id}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
-                      Chip(
-                        label: Text(o.prioridad, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                        backgroundColor: _getColorPrioridad(o.prioridad),
-                        padding: EdgeInsets.zero,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(o.cliente, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on, size: 14, color: Colors.grey),
-                      const SizedBox(width: 4),
-                      Expanded(child: Text(o.direccion, style: const TextStyle(fontSize: 13, color: Colors.grey))),
-                    ],
-                  ),
-                  const Divider(height: 24),
-                  Text(o.servicio, style: const TextStyle(fontWeight: FontWeight.w500)),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.blue.shade50,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          'Estado: ${o.estado}',
-                          style: TextStyle(color: Colors.blue.shade900, fontWeight: FontWeight.bold, fontSize: 12),
-                        ),
-                      ),
-                      if (o.estado != 'Completado')
-                        ElevatedButton.icon(
-                          onPressed: () => _avanzarEstado(o),
-                          icon: const Icon(Icons.play_arrow, size: 16),
-                          label: Text(
-                            o.estado == 'Pendiente'
-                                ? 'Iniciar Ruta'
-                                : o.estado == 'EnRuta'
-                                    ? 'Iniciar Trabajo'
-                                    : 'Finalizar',
-                          ),
-                        )
-                      else
-                        const Row(
-                          children: [
-                            Icon(Icons.check_circle, color: Colors.green, size: 18),
-                            SizedBox(width: 4),
-                            Text('Completado', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
-                          ],
-                        ),
-                    ],
-                  ),
-                ],
-              ),
+      body: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          // Tarjeta resumen superior clara
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            margin: const EdgeInsets.only(bottom: 14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
-          );
-        },
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildMiniStat('Asignadas', '$pendientes', const Color(0xFF1D4ED8)),
+                Container(width: 1, height: 28, color: const Color(0xFFE2E8F0)),
+                _buildMiniStat('Completadas', '$completadas', const Color(0xFF059669)),
+              ],
+            ),
+          ),
+
+          // Lista de órdenes
+          ..._ordenes.map((o) => Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '#${o.id}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                              color: Color(0xFF1D4ED8),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: _getPriorityBg(o.prioridad),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              o.prioridad,
+                              style: TextStyle(
+                                color: _getPriorityText(o.prioridad),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        o.cliente,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF64748B)),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              o.direccion,
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 20, color: Color(0xFFF1F5F9)),
+                      Text(
+                        o.servicio,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w500,
+                          fontSize: 13,
+                          color: Color(0xFF334155),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              o.estado,
+                              style: const TextStyle(
+                                color: Color(0xFF1D4ED8),
+                                fontWeight: FontWeight.w600,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                          if (o.estado != 'Completado')
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF1D4ED8),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                              onPressed: () => _avanzarEstado(o),
+                              icon: const Icon(Icons.arrow_forward_rounded, size: 15),
+                              label: Text(
+                                o.estado == 'Pendiente'
+                                    ? 'Iniciar Ruta'
+                                    : o.estado == 'EnRuta'
+                                        ? 'Ejecutar'
+                                        : 'Finalizar',
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                              ),
+                            )
+                          else
+                            const Row(
+                              children: [
+                                Icon(Icons.check_circle_rounded, color: Color(0xFF059669), size: 17),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Finalizada',
+                                  style: TextStyle(
+                                    color: Color(0xFF059669),
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              )),
+        ],
       ),
+    );
+  }
+
+  Widget _buildMiniStat(String label, String value, Color color) {
+    return Column(
+      children: [
+        Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: color)),
+        Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
+      ],
     );
   }
 }

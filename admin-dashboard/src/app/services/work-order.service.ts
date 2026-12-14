@@ -36,6 +36,16 @@ export class WorkOrderService {
       prioridad: 'Critica',
       tecnicoAsignado: 'Carlos Mendoza',
       fechaProgramada: new Date().toISOString()
+    },
+    {
+      id: 104,
+      cliente: 'Supermercado Central',
+      direccion: 'Calle Independencia 88, Linares',
+      servicio: 'Reemplazo de Terminal POS',
+      estado: 'Completado',
+      prioridad: 'Baja',
+      tecnicoAsignado: 'Bastian Contreras',
+      fechaProgramada: new Date().toISOString()
     }
   ];
 
@@ -64,6 +74,11 @@ export class WorkOrderService {
     const orders = this.getOrders();
     const nextId = orders.length > 0 ? Math.max(...orders.map(o => o.id)) + 1 : 101;
     const item: WorkOrder = { ...nuevaOrden, id: nextId };
-    this.ordersSubject.next([...orders, item]);
+    this.ordersSubject.next([item, ...orders]);
+  }
+
+  eliminarOrden(id: number): void {
+    const filtered = this.getOrders().filter(o => o.id !== id);
+    this.ordersSubject.next(filtered);
   }
 }
