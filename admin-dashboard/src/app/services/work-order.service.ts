@@ -1,4 +1,5 @@
-import { Injectable } from '@angular/core';
+import { Injectable, NgZone, Inject, PLATFORM_ID } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { WorkOrder, EstadoOrden } from '../models/work-order.model';
 
@@ -6,6 +7,8 @@ import { WorkOrder, EstadoOrden } from '../models/work-order.model';
   providedIn: 'root'
 })
 export class WorkOrderService {
+  private readonly STORAGE_KEY = 'fieldops_orders_v1';
+
   private initialOrders: WorkOrder[] = [
     {
       id: 101,
@@ -52,6 +55,51 @@ export class WorkOrderService {
   private ordersSubject = new BehaviorSubject<WorkOrder[]>(this.initialOrders);
   orders$: Observable<WorkOrder[]> = this.ordersSubject.asObservable();
 
+  constructor(
+    private ngZone: NgZone,
+    @Inject(PLATFORM_ID) private platformId: Object
+  ) {
+    if (isPlatformBrowser(this.platformId)) {
+      this.loadFromStorage();
+
+      window.addEventListener('storage', (event: StorageEvent) => {
+        if (event.key === this.STORAGE_KEY && event.newValue) {
+          this.ngZone.run(() => {
+            try {
+              const parsed: WorkOrder[] = JSON.parse(event.newValue!);
+              this.ordersSubject.next(parsed);
+            } catch (e) {
+              console.error('Error sincronizando órdenes desde móvil:', e);
+            }
+          });
+        }
+      });
+    }
+  }
+
+  private loadFromStorage(): void {
+    try {
+      const saved = localStorage.getItem(this.STORAGE_KEY);
+      if (saved) {
+        const parsed: WorkOrder[] = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          this.ordersSubject.next(parsed);
+          return;
+        }
+      }
+      this.persist(this.initialOrders);
+    } catch {
+      this.ordersSubject.next(this.initialOrders);
+    }
+  }
+
+  private persist(orders: WorkOrder[]): void {
+    this.ordersSubject.next(orders);
+    if (isPlatformBrowser(this.platformId)) {
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(orders));
+    }
+  }
+
   getOrders(): WorkOrder[] {
     return this.ordersSubject.getValue();
   }
@@ -67,18 +115,23 @@ export class WorkOrderService {
       }
       return order;
     });
-    this.ordersSubject.next(currentOrders);
+    this.persist(currentOrders);
   }
 
   agregarOrden(nuevaOrden: Omit<WorkOrder, 'id'>): void {
     const orders = this.getOrders();
     const nextId = orders.length > 0 ? Math.max(...orders.map(o => o.id)) + 1 : 101;
     const item: WorkOrder = { ...nuevaOrden, id: nextId };
-    this.ordersSubject.next([item, ...orders]);
+    this.persist([item, ...orders]);
   }
 
   eliminarOrden(id: number): void {
     const filtered = this.getOrders().filter(o => o.id !== id);
-    this.ordersSubject.next(filtered);
+    this.persist(filtered);
+  }
+
+  restaurarDemo(): void {
+    const reset = this.initialOrders.map(o => ({ ...o, fechaProgramada: new Date().toISOString() }));
+    this.persist(reset);
   }
 }

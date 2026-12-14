@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -20,8 +20,8 @@ import { WorkOrder, EstadoOrden } from './models/work-order.model';
           <div>
             <div class="d-flex align-items-center gap-2">
               <span class="brand-heading fw-bold fs-5 text-dark">FieldOps Suite</span>
-              <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1" style="font-size: 0.7rem;">
-                Ecosistema Dual
+              <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1" style="font-size: 0.7rem;">
+                <i class="bi bi-broadcast me-1"></i>Sync en Vivo
               </span>
             </div>
             <div class="text-muted" style="font-size: 0.78rem;">
@@ -32,6 +32,13 @@ import { WorkOrder, EstadoOrden } from './models/work-order.model';
 
         <!-- Botones de Demo Dual y Creación -->
         <div class="d-flex flex-wrap align-items-center gap-2">
+          <button
+            class="btn btn-outline-secondary btn-sm px-2"
+            (click)="restaurarDemo()"
+            title="Restaurar órdenes de ejemplo">
+            <i class="bi bi-arrow-counterclockwise"></i>
+          </button>
+
           <button
             class="btn btn-sm px-3 fw-semibold"
             [ngClass]="showMobileDemo ? 'btn-primary' : 'btn-outline-primary'"
@@ -83,7 +90,7 @@ import { WorkOrder, EstadoOrden } from './models/work-order.model';
             <div class="p-3 p-md-4 border-bottom bg-white d-flex flex-wrap justify-content-between align-items-center gap-3">
               <div>
                 <h5 class="brand-heading fw-bold mb-0 text-dark">Órdenes de Trabajo en Terreno</h5>
-                <small class="text-muted">Gestiona asignaciones, prioridades y avance operativo</small>
+                <small class="text-muted">Los cambios se reflejan instantáneamente en la app móvil</small>
               </div>
 
               <div class="d-flex flex-wrap gap-2">
@@ -196,7 +203,7 @@ import { WorkOrder, EstadoOrden } from './models/work-order.model';
             <div class="d-flex justify-content-between align-items-center mb-3">
               <div>
                 <span class="badge bg-success-subtle text-success border border-success-subtle mb-1">
-                  <i class="bi bi-phone-vibrate me-1"></i>Flutter Web Live
+                  <i class="bi bi-arrow-left-right me-1"></i>Sincronización Bidireccional
                 </span>
                 <h6 class="brand-heading fw-bold mb-0 text-dark">Vista del Técnico en Terreno</h6>
               </div>
@@ -217,7 +224,7 @@ import { WorkOrder, EstadoOrden } from './models/work-order.model';
             </div>
 
             <p class="text-center text-muted small mt-3 mb-0">
-              Interactúa directamente con las tarjetas móviles dentro del simulador.
+              Crea una orden en la tabla o avanza un estado en el móvil para ver la sincronización en tiempo real.
             </p>
           </div>
         </div>
@@ -328,7 +335,8 @@ export class AppComponent implements OnInit {
 
   constructor(
     private workOrderService: WorkOrderService,
-    private sanitizer: DomSanitizer
+    private sanitizer: DomSanitizer,
+    private cdr: ChangeDetectorRef
   ) {
     this.mobileAppUrl = this.sanitizer.bypassSecurityTrustResourceUrl('./mobile/');
   }
@@ -336,6 +344,7 @@ export class AppComponent implements OnInit {
   ngOnInit(): void {
     this.workOrderService.orders$.subscribe(data => {
       this.ordenes = data;
+      this.cdr.detectChanges();
     });
   }
 
@@ -353,6 +362,10 @@ export class AppComponent implements OnInit {
 
   toggleMobileDemo(): void {
     this.showMobileDemo = !this.showMobileDemo;
+  }
+
+  restaurarDemo(): void {
+    this.workOrderService.restaurarDemo();
   }
 
   contarPorEstado(estado: EstadoOrden): number {

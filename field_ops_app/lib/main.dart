@@ -1,4 +1,15 @@
+import 'dart:convert';
+import 'dart:js_interop';
 import 'package:flutter/material.dart';
+
+@JS('localStorage.getItem')
+external JSString? _lsGetItem(JSString key);
+
+@JS('localStorage.setItem')
+external void _lsSetItem(JSString key, JSString value);
+
+@JS('window.addEventListener')
+external void _windowAddEventListener(JSString type, JSFunction listener);
 
 void main() {
   runApp(const FieldOpsApp());
@@ -34,6 +45,7 @@ class WorkOrder {
   String estado;
   final String prioridad;
   final String tecnicoAsignado;
+  final String fechaProgramada;
 
   WorkOrder({
     required this.id,
@@ -43,7 +55,34 @@ class WorkOrder {
     required this.estado,
     required this.prioridad,
     required this.tecnicoAsignado,
+    required this.fechaProgramada,
   });
+
+  factory WorkOrder.fromJson(Map<String, dynamic> json) {
+    return WorkOrder(
+      id: (json['id'] as num).toInt(),
+      cliente: (json['cliente'] ?? '').toString(),
+      direccion: (json['direccion'] ?? '').toString(),
+      servicio: (json['servicio'] ?? '').toString(),
+      estado: (json['estado'] ?? 'Pendiente').toString(),
+      prioridad: (json['prioridad'] ?? 'Media').toString(),
+      tecnicoAsignado: (json['tecnicoAsignado'] ?? 'Sin Asignar').toString(),
+      fechaProgramada: (json['fechaProgramada'] ?? DateTime.now().toIso8601String()).toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'cliente': cliente,
+      'direccion': direccion,
+      'servicio': servicio,
+      'estado': estado,
+      'prioridad': prioridad,
+      'tecnicoAsignado': tecnicoAsignado,
+      'fechaProgramada': fechaProgramada,
+    };
+  }
 }
 
 class WorkOrdersScreen extends StatefulWidget {
@@ -54,50 +93,127 @@ class WorkOrdersScreen extends StatefulWidget {
 }
 
 class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
-  final List<WorkOrder> _ordenes = [
-    WorkOrder(
-      id: 101,
-      cliente: 'Empresa Logística S.A.',
-      direccion: 'Av. Central 456, Santiago',
-      servicio: 'Mantenimiento Preventivo de Servidor',
-      estado: 'EnRuta',
-      prioridad: 'Alta',
-      tecnicoAsignado: 'Bastian Contreras',
-    ),
-    WorkOrder(
-      id: 103,
-      cliente: 'Clínica San Gabriel',
-      direccion: 'Av. Brasil 789, Santiago',
-      servicio: 'Revisión Enlace Móvil N2',
-      estado: 'EnProceso',
-      prioridad: 'Crítica',
-      tecnicoAsignado: 'Bastian Contreras',
-    ),
-    WorkOrder(
-      id: 104,
-      cliente: 'Supermercado Central',
-      direccion: 'Calle Independencia 88, Linares',
-      servicio: 'Reemplazo de Terminal POS',
-      estado: 'Pendiente',
-      prioridad: 'Media',
-      tecnicoAsignado: 'Bastian Contreras',
-    ),
-  ];
+  static const String _storageKey = 'fieldops_orders_v1';
+  List<WorkOrder> _ordenes = [];
+  bool _soloMisOrdenes = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarDesdeStorage();
+    _windowAddEventListener('storage'.toJS, _onStorageEvent.toJS);
+  }
+
+  void _onStorageEvent(JSAny event) {
+    if (mounted) {
+      _cargarDesdeStorage();
+    }
+  }
+
+  void _cargarDesdeStorage() {
+    try {
+      final raw = _lsGetItem(_storageKey.toJS)?.toDart;
+      if (raw != null && raw.isNotEmpty) {
+        final List<dynamic> decoded = jsonDecode(raw);
+        setState(() {
+          _ordenes = decoded
+              .map((item) => WorkOrder.fromJson(Map<String, dynamic>.from(item)))
+              .toList();
+        });
+        return;
+      }
+    } catch (_) {}
+
+    // Datos iniciales si se abre el móvil antes que el panel Admin
+    final defaults = [
+      WorkOrder(
+        id: 101,
+        cliente: 'Empresa Logística S.A.',
+        direccion: 'Av. Central 456, Santiago',
+        servicio: 'Mantenimiento Preventivo de Servidor',
+        estado: 'EnRuta',
+        prioridad: 'Alta',
+        tecnicoAsignado: 'Bastian Contreras',
+        fechaProgramada: DateTime.now().toIso8601String(),
+      ),
+      WorkOrder(
+        id: 102,
+        cliente: 'Distribuidora Maule',
+        direccion: 'Calle Comercio 123, Linares',
+        servicio: 'Instalación Punto de Red IoT',
+        estado: 'Pendiente',
+        prioridad: 'Media',
+        tecnicoAsignado: 'Sin Asignar',
+        fechaProgramada: DateTime.now().toIso8601String(),
+      ),
+      WorkOrder(
+        id: 103,
+        cliente: 'Clínica San Gabriel',
+        direccion: 'Av. Brasil 789, Santiago',
+        servicio: 'Revisión Enlace Móvil N2',
+        estado: 'EnProceso',
+        prioridad: 'Critica',
+        tecnicoAsignado: 'Carlos Mendoza',
+        fechaProgramada: DateTime.now().toIso8601String(),
+      ),
+      WorkOrder(
+        id: 104,
+        cliente: 'Supermercado Central',
+        direccion: 'Calle Independencia 88, Linares',
+        servicio: 'Reemplazo de Terminal POS',
+        estado: 'Completado',
+        prioridad: 'Baja',
+        tecnicoAsignado: 'Bastian Contreras',
+        fechaProgramada: DateTime.now().toIso8601String(),
+      ),
+    ];
+
+    setState(() {
+      _ordenes = defaults;
+    });
+    _guardarEnStorage(defaults);
+  }
+
+  void _guardarEnStorage(List<WorkOrder> lista) {
+    final jsonStr = jsonEncode(lista.map((o) => o.toJson()).toList());
+    _lsSetItem(_storageKey.toJS, jsonStr.toJS);
+  }
 
   void _avanzarEstado(WorkOrder orden) {
+    String nuevoEstado = orden.estado;
+    if (orden.estado == 'Pendiente') {
+      nuevoEstado = 'EnRuta';
+    } else if (orden.estado == 'EnRuta') {
+      nuevoEstado = 'EnProceso';
+    } else if (orden.estado == 'EnProceso') {
+      nuevoEstado = 'Completado';
+    }
+
+    // Leer el último estado desde storage para evitar sobrescribir ediciones recientes
+    _cargarDesdeStorage();
     setState(() {
-      if (orden.estado == 'Pendiente') {
-        orden.estado = 'EnRuta';
-      } else if (orden.estado == 'EnRuta') {
-        orden.estado = 'EnProceso';
-      } else if (orden.estado == 'EnProceso') {
-        orden.estado = 'Completado';
+      for (final item in _ordenes) {
+        if (item.id == orden.id) {
+          item.estado = nuevoEstado;
+        }
       }
     });
+    _guardarEnStorage(_ordenes);
+
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Orden #${orden.id} actualizada a $nuevoEstado'),
+        duration: const Duration(milliseconds: 1400),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF0F172A),
+      ),
+    );
   }
 
   Color _getPriorityBg(String prioridad) {
     switch (prioridad) {
+      case 'Critica':
       case 'Crítica':
         return const Color(0xFFFEE2E2);
       case 'Alta':
@@ -111,6 +227,7 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
 
   Color _getPriorityText(String prioridad) {
     switch (prioridad) {
+      case 'Critica':
       case 'Crítica':
         return const Color(0xFFB91C1C);
       case 'Alta':
@@ -122,10 +239,18 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
     }
   }
 
+  String _formatPriority(String prioridad) {
+    return prioridad == 'Critica' ? 'Crítica' : prioridad;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pendientes = _ordenes.where((o) => o.estado != 'Completado').length;
-    final completadas = _ordenes.where((o) => o.estado == 'Completado').length;
+    final visibleOrders = _soloMisOrdenes
+        ? _ordenes.where((o) => o.tecnicoAsignado == 'Bastian Contreras').toList()
+        : _ordenes;
+
+    final activas = visibleOrders.where((o) => o.estado != 'Completado').length;
+    final completadas = visibleOrders.where((o) => o.estado == 'Completado').length;
 
     return Scaffold(
       appBar: AppBar(
@@ -160,7 +285,7 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
                   ),
                 ),
                 Text(
-                  'Bastian Contreras • En turno',
+                  'Sincronizado en vivo',
                   style: TextStyle(fontSize: 11, color: Color(0xFF059669), fontWeight: FontWeight.w600),
                 ),
               ],
@@ -170,34 +295,74 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.sync_rounded, color: Color(0xFF475569), size: 20),
-            onPressed: () => setState(() {}),
+            tooltip: 'Sincronizar ahora',
+            onPressed: _cargarDesdeStorage,
           )
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(14),
         children: [
-          // Tarjeta resumen superior clara
+          // Resumen + Selector de vista
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.all(12),
             margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: const Color(0xFFE2E8F0)),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+            child: Column(
               children: [
-                _buildMiniStat('Asignadas', '$pendientes', const Color(0xFF1D4ED8)),
-                Container(width: 1, height: 28, color: const Color(0xFFE2E8F0)),
-                _buildMiniStat('Completadas', '$completadas', const Color(0xFF059669)),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _buildMiniStat('En Curso', '$activas', const Color(0xFF1D4ED8)),
+                    Container(width: 1, height: 28, color: const Color(0xFFE2E8F0)),
+                    _buildMiniStat('Completadas', '$completadas', const Color(0xFF059669)),
+                  ],
+                ),
+                const Divider(height: 18, color: Color(0xFFF1F5F9)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildFilterPill(
+                        label: 'Todas (${_ordenes.length})',
+                        selected: !_soloMisOrdenes,
+                        onTap: () => setState(() => _soloMisOrdenes = false),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildFilterPill(
+                        label: 'Mi Turno (Bastian)',
+                        selected: _soloMisOrdenes,
+                        onTap: () => setState(() => _soloMisOrdenes = true),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
 
-          // Lista de órdenes
-          ..._ordenes.map((o) => Container(
+          if (visibleOrders.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: const Text(
+                'No hay órdenes asignadas en esta vista.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF64748B), fontSize: 13),
+              ),
+            ),
+
+          // Lista de órdenes sincronizadas
+          ...visibleOrders.map((o) => Container(
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -220,10 +385,10 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '#${o.id}',
+                            '#${o.id} • ${o.tecnicoAsignado}',
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
-                              fontSize: 12,
+                              fontSize: 11.5,
                               color: Color(0xFF1D4ED8),
                             ),
                           ),
@@ -234,7 +399,7 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
-                              o.prioridad,
+                              _formatPriority(o.prioridad),
                               style: TextStyle(
                                 color: _getPriorityText(o.prioridad),
                                 fontSize: 11,
@@ -344,6 +509,32 @@ class _WorkOrdersScreenState extends State<WorkOrdersScreen> {
         Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: color)),
         Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w500)),
       ],
+    );
+  }
+
+  Widget _buildFilterPill({required String label, required bool selected, required VoidCallback onTap}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFEFF6FF) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: selected ? const Color(0xFF1D4ED8) : const Color(0xFFE2E8F0),
+          ),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: selected ? const Color(0xFF1D4ED8) : const Color(0xFF475569),
+          ),
+        ),
+      ),
     );
   }
 }
